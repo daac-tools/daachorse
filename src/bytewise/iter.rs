@@ -5,7 +5,7 @@ use core::num::NonZeroU32;
 
 use alloc::vec::Vec;
 
-use crate::bytewise::{DoubleArrayAhoCorasick, State};
+use crate::bytewise::{DoubleArrayAhoCorasick, State, PAIR_TABLE_ROWS};
 use crate::prefilter::{Prefilter, PrefilterGate};
 use crate::utils::FromU32;
 use crate::{Match, ROOT_STATE_IDX};
@@ -17,8 +17,12 @@ use crate::{Match, ROOT_STATE_IDX};
 /// Each skip length is recorded into `gate`; once the gate closes because the skips turned out
 /// too short to pay off, `*prefilter` is cleared (disabling it for the callers' later calls as
 /// well) and scanning falls through to the plain loop.
+///
+/// `PAIRS` tells whether to use the rows for pairs of bytes in `pma.root_table`, which must exist.
+/// The root state may then stand for a state of depth one, but only inside this function: it
+/// returns at states with an output or at the end of the haystack.
 #[inline(always)]
-fn scan<V>(
+fn scan<V, const PAIRS: bool>(
     pma: &DoubleArrayAhoCorasick<V>,
     prefilter: &mut Option<&Prefilter>,
     gate: &mut PrefilterGate,
@@ -26,12 +30,30 @@ fn scan<V>(
     state_id: &mut u32,
     pos: &mut usize,
 ) -> Option<NonZeroU32> {
+    // The callers have already consumed at least one byte.
+    let mut prev = if PAIRS { haystack[*pos - 1] } else { 0 };
+    // state_id is always smaller than pma.states.len() because both functions ensure to return
+    // such a value.
+    let next_state_id = |state_id, prev, c| unsafe {
+        if PAIRS {
+            pma.next_state_id_with_prev_unchecked(state_id, prev, c)
+        } else {
+            pma.next_state_id_unchecked(state_id, c)
+        }
+    };
     if let Some(pf) = *prefilter {
         loop {
             if *state_id == ROOT_STATE_IDX {
-                let candidate_pos = pf.next_position(haystack, *pos);
-                gate.record(candidate_pos - *pos);
-                *pos = candidate_pos;
+                // With PAIRS the previous byte may be the first one of a match.
+                let back = usize::from(PAIRS);
+                let skip = pf
+                    .next_position(&haystack[*pos - back..], 0)
+                    .saturating_sub(back);
+                gate.record(skip);
+                *pos += skip;
+                if PAIRS {
+                    prev = haystack[*pos - 1];
+                }
                 if !gate.is_enabled() {
                     // The prefilter does not pay off on this haystack; drop it and continue
                     // with the plain loop below.
@@ -40,9 +62,8 @@ fn scan<V>(
                 }
             }
             let &c = haystack.get(*pos)?;
-            // state_id is always smaller than pma.states.len() because
-            // pma.next_state_id_unchecked() ensures to return such a value.
-            *state_id = unsafe { pma.next_state_id_unchecked(*state_id, c) };
+            *state_id = next_state_id(*state_id, prev, c);
+            prev = c;
             *pos += 1;
             if let Some(output_pos) = unsafe { pma.output_pos_unchecked(*state_id) } {
                 return Some(output_pos);
@@ -51,9 +72,8 @@ fn scan<V>(
     }
     loop {
         let &c = haystack.get(*pos)?;
-        // state_id is always smaller than pma.states.len() because
-        // pma.next_state_id_unchecked() ensures to return such a value.
-        *state_id = unsafe { pma.next_state_id_unchecked(*state_id, c) };
+        *state_id = next_state_id(*state_id, prev, c);
+        prev = c;
         *pos += 1;
         if let Some(output_pos) = unsafe { pma.output_pos_unchecked(*state_id) } {
             return Some(output_pos);
@@ -171,7 +191,7 @@ where
                 return Some(out.to_match(pos));
             }
         }
-        let output_pos = scan(
+        let output_pos = scan::<_, false>(
             self.pma,
             &mut self.prefilter,
             &mut self.gate,
@@ -244,6 +264,21 @@ where
 
     #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
+        if self.pma.root_table.len() == PAIR_TABLE_ROWS {
+            self.next_match::<true>()
+        } else {
+            self.next_match::<false>()
+        }
+    }
+}
+
+impl<P, V> FindOverlappingSliceIterator<'_, P, V>
+where
+    P: AsRef<[u8]>,
+    V: Copy,
+{
+    #[inline(always)]
+    fn next_match<const PAIRS: bool>(&mut self) -> Option<Match<V>> {
         // Report the remaining matches ending at the current position (suffix patterns of the
         // previously reported match) before consuming further input.
         if let Some(output_pos) = self.output_pos {
@@ -274,7 +309,7 @@ where
                 return Some(out.to_match(pos));
             }
         }
-        let output_pos = scan(
+        let output_pos = scan::<_, PAIRS>(
             self.pma,
             &mut self.prefilter,
             &mut self.gate,
@@ -385,7 +420,7 @@ where
                 return Some(out.to_match(pos));
             }
         }
-        let output_pos = scan(
+        let output_pos = scan::<_, false>(
             self.pma,
             &mut self.prefilter,
             &mut self.gate,
