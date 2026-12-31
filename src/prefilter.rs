@@ -60,15 +60,18 @@ impl Prefilter {
             return haystack.len();
         };
         let mut e = u8::MAX;
-        for (i, &c) in haystack.iter().enumerate().skip(pos + 1) {
+        let mut i = pos + 1;
+        while i < haystack.len() {
+            let c = haystack[i];
             e = (e << 1) | self.table[usize::from(prev) << 8 | usize::from(c)];
             if e & self.hit_bit == 0 {
                 // Starting from an all-one state, the hit bit cannot become zero until
                 // `window_len - 1` 2-grams have been consumed, so this subtraction cannot
                 // underflow.
-                return i + 1 - usize::from(self.window_len);
+                return i - usize::from(self.window_len - 1);
             }
             prev = c;
+            i += 1;
         }
         haystack.len()
     }

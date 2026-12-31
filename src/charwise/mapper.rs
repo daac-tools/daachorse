@@ -35,10 +35,8 @@ impl CodeMapper {
 
     #[inline(always)]
     pub fn get(&self, c: char) -> Option<u32> {
-        self.table
-            .get(usize::from_u32(u32::from(c)))
-            .copied()
-            .filter(|&code| code != INVALID_CODE)
+        let code = *self.table.get(usize::from_u32(u32::from(c)))?;
+        (code != INVALID_CODE).then_some(code)
     }
 
     #[inline(always)]
