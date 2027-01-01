@@ -2684,7 +2684,7 @@ new text
 	text::text='aho-corasick (1.1.5, auto)'
 	text::x=200
 	text::y=1600
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -2703,7 +2703,7 @@ new text
 	text::text='daachorse (5.2.0, bytewise)'
 	text::x=200
 	text::y=2920
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -2760,7 +2760,7 @@ new text
 	text::text='daachorse (5.2.0, charwise)'
 	text::x=200
 	text::y=3580
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -2779,7 +2779,7 @@ new text
 	text::text='aho-corasick (1.1.5, DFA)'
 	text::x=200
 	text::y=2260
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -2798,7 +2798,7 @@ new text
 	text::text='aho-corasick (1.1.5, auto)'
 	text::x=200
 	text::y=7600
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -2817,7 +2817,7 @@ new text
 	text::text='daachorse (5.2.0, bytewise)'
 	text::x=200
 	text::y=8920
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -2836,7 +2836,7 @@ new text
 	text::text='aho-corasick (1.1.5, DFA)'
 	text::x=200
 	text::y=8260
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -2950,7 +2950,7 @@ new text
 	text::text='aho-corasick (1.1.5, auto)'
 	text::x=200
 	text::y=13000
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -2969,7 +2969,7 @@ new text
 	text::text='aho-corasick (1.1.5, DFA)'
 	text::x=200
 	text::y=13660
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -2988,7 +2988,7 @@ new text
 	text::text='daachorse (5.2.0, bytewise)'
 	text::x=200
 	text::y=14320
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -3007,7 +3007,7 @@ new text
 	text::text='daachorse (5.2.0, charwise)'
 	text::x=200
 	text::y=14980
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -3064,7 +3064,7 @@ new text
 	text::text='aho-corasick (1.1.5, auto)'
 	text::x=200
 	text::y=19000
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -3083,7 +3083,7 @@ new text
 	text::text='daachorse (5.2.0, bytewise)'
 	text::x=200
 	text::y=20320
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
@@ -3102,7 +3102,7 @@ new text
 	text::text='aho-corasick (1.1.5, DFA)'
 	text::x=200
 	text::y=19660
-	text::pt=1050
+	text::pt=1200
 	text::font='Sans-serif'
 	text::style=0
 	text::space=0
