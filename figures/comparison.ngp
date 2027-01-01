@@ -47,7 +47,7 @@ new axis name:fX1
 	axis::gauge_A=255
 	axis::num=right
 	axis::num_begin=0
-	axis::num_step=1
+	axis::num_step=5
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
