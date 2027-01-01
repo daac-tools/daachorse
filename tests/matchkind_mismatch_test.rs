@@ -89,3 +89,23 @@ fn test_cache_depth_with_leftmost_first() {
         .unwrap();
     let _ = pma.cache_depths();
 }
+
+#[test]
+#[should_panic]
+fn test_cache_byte_pairs_with_leftmost_longest() {
+    let mut pma: DoubleArrayAhoCorasick<u32> = DoubleArrayAhoCorasickBuilder::new()
+        .match_kind(MatchKind::LeftmostLongest)
+        .build(["pattern"])
+        .unwrap();
+    pma.cache_byte_pairs();
+}
+
+#[test]
+#[should_panic]
+fn test_cache_byte_pairs_with_leftmost_first() {
+    let mut pma: DoubleArrayAhoCorasick<u32> = DoubleArrayAhoCorasickBuilder::new()
+        .match_kind(MatchKind::LeftmostFirst)
+        .build(["pattern"])
+        .unwrap();
+    pma.cache_byte_pairs();
+}

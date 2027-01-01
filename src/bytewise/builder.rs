@@ -300,6 +300,7 @@ impl DoubleArrayAhoCorasickBuilder {
             root_table,
             prefilter,
             depths: vec![],
+            pair_table: vec![],
         })
     }
 

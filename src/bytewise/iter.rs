@@ -17,8 +17,12 @@ use crate::{Match, ROOT_STATE_IDX};
 /// Each skip length is recorded into `gate`; once the gate closes because the skips turned out
 /// too short to pay off, `*prefilter` is cleared (disabling it for the callers' later calls as
 /// well) and scanning falls through to the plain loop.
+///
+/// `PAIRS` tells whether to use `pma.pair_table`, which must not be empty in that case.
+/// The root state may then stand for a state of depth one, but only inside this function: it
+/// returns at states with an output or at the end of the haystack.
 #[inline(always)]
-fn scan<V>(
+fn scan<V, const PAIRS: bool>(
     pma: &DoubleArrayAhoCorasick<V>,
     prefilter: &mut Option<&Prefilter>,
     gate: &mut PrefilterGate,
@@ -26,12 +30,31 @@ fn scan<V>(
     state_id: &mut u32,
     pos: &mut usize,
 ) -> Option<NonZeroU32> {
+    // The callers have already consumed at least one byte.
+    let mut prev = if PAIRS { haystack[*pos - 1] } else { 0 };
+    // state_id is always smaller than pma.states.len() because both functions ensure to return
+    // such a value.
+    let next_state_id = |state_id, prev, c| unsafe {
+        if PAIRS {
+            pma.next_state_id_with_pairs_unchecked(state_id, prev, c)
+        } else {
+            pma.next_state_id_unchecked(state_id, c)
+        }
+    };
     if let Some(pf) = *prefilter {
         loop {
             if *state_id == ROOT_STATE_IDX {
-                let candidate_pos = pf.next_position(haystack, *pos);
-                gate.record(candidate_pos - *pos);
+                // With PAIRS the previous byte may be the first one of a match.
+                let candidate_pos = pf.next_position(haystack, *pos - usize::from(PAIRS));
+                gate.record(candidate_pos.saturating_sub(*pos));
                 *pos = candidate_pos;
+                if PAIRS {
+                    // The root state also stands for the state after the candidate, as with a
+                    // prefilter there are no patterns of one byte. Consuming it here avoids
+                    // finding it again in the next iteration.
+                    prev = *haystack.get(*pos)?;
+                    *pos += 1;
+                }
                 if !gate.is_enabled() {
                     // The prefilter does not pay off on this haystack; drop it and continue
                     // with the plain loop below.
@@ -40,9 +63,8 @@ fn scan<V>(
                 }
             }
             let &c = haystack.get(*pos)?;
-            // state_id is always smaller than pma.states.len() because
-            // pma.next_state_id_unchecked() ensures to return such a value.
-            *state_id = unsafe { pma.next_state_id_unchecked(*state_id, c) };
+            *state_id = next_state_id(*state_id, prev, c);
+            prev = c;
             *pos += 1;
             if let Some(output_pos) = unsafe { pma.output_pos_unchecked(*state_id) } {
                 return Some(output_pos);
@@ -51,9 +73,8 @@ fn scan<V>(
     }
     loop {
         let &c = haystack.get(*pos)?;
-        // state_id is always smaller than pma.states.len() because
-        // pma.next_state_id_unchecked() ensures to return such a value.
-        *state_id = unsafe { pma.next_state_id_unchecked(*state_id, c) };
+        *state_id = next_state_id(*state_id, prev, c);
+        prev = c;
         *pos += 1;
         if let Some(output_pos) = unsafe { pma.output_pos_unchecked(*state_id) } {
             return Some(output_pos);
@@ -171,7 +192,7 @@ where
                 return Some(out.to_match(pos));
             }
         }
-        let output_pos = scan(
+        let output_pos = scan::<_, false>(
             self.pma,
             &mut self.prefilter,
             &mut self.gate,
@@ -274,14 +295,25 @@ where
                 return Some(out.to_match(pos));
             }
         }
-        let output_pos = scan(
-            self.pma,
-            &mut self.prefilter,
-            &mut self.gate,
-            haystack,
-            &mut state_id,
-            &mut pos,
-        );
+        let output_pos = if self.pma.pair_table.is_empty() {
+            scan::<_, false>(
+                self.pma,
+                &mut self.prefilter,
+                &mut self.gate,
+                haystack,
+                &mut state_id,
+                &mut pos,
+            )
+        } else {
+            scan::<_, true>(
+                self.pma,
+                &mut self.prefilter,
+                &mut self.gate,
+                haystack,
+                &mut state_id,
+                &mut pos,
+            )
+        };
         self.state_id = state_id;
         self.pos = pos;
         let out = unsafe { self.pma.output_at(output_pos?) };
@@ -385,7 +417,7 @@ where
                 return Some(out.to_match(pos));
             }
         }
-        let output_pos = scan(
+        let output_pos = scan::<_, false>(
             self.pma,
             &mut self.prefilter,
             &mut self.gate,
