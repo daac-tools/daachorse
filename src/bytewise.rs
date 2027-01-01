@@ -25,9 +25,6 @@ use crate::{Empty, MatchKind, Output, DEAD_STATE_IDX, ROOT_STATE_IDX};
 // The length of each double-array block.
 pub(crate) const BLOCK_LEN: u32 = 256;
 
-// One row for the root and one for each possible preceding byte.
-const PAIR_TABLE_ROWS: usize = 1 + 256;
-
 /// A fast multiple pattern match automaton implemented with the Aho-Corasick algorithm and compact
 /// double-array data structure.
 ///
@@ -36,9 +33,7 @@ const PAIR_TABLE_ROWS: usize = 1 + 256;
 /// pattern matching. The internal data structure employs the
 /// [compact double-array structure](https://doi.org/10.1016/j.ipm.2006.04.004), the fastest
 /// trie representation technique. It supports constant-time state-to-state traversal, allowing for
-/// very fast pattern matching. Each state uses only 12 bytes of memory. With 1,000 patterns
-/// or more, standard matching uses 256 KiB more for a table that speeds up
-/// [`Self::find_overlapping_iter()`]. This table is not serialized.
+/// very fast pattern matching. Moreover, each state uses only 12 bytes of memory.
 ///
 /// # Build instructions
 ///
@@ -58,9 +53,9 @@ const PAIR_TABLE_ROWS: usize = 1 + 256;
 pub struct DoubleArrayAhoCorasick<V> {
     // for standard matching
     states: Vec<State<u32>>,
-    // Row 0 holds single-byte root transitions. For large standard automata,
-    // row 1 + p holds transitions on pairs starting with p. Empty for leftmost matching.
-    root_table: Vec<[u32; 256]>,
+    // A dense transition table for the root state, which has 256 elements for standard matching
+    // and is empty for leftmost matching.
+    root_table: Vec<u32>,
 
     // for leftmost matching
     leftmost_states: Vec<State<Empty>>,
@@ -71,6 +66,10 @@ pub struct DoubleArrayAhoCorasick<V> {
     num_states: u32,
     prefilter: Option<Prefilter>,
     depths: Vec<u32>,
+    // The state after each pair of bytes when coming from the root state, indexed by the first byte
+    // and then by the second one. States of depth one without an output are stored as the root
+    // state. Empty unless `cache_byte_pairs()` was called.
+    pair_table: Vec<[u32; 256]>,
 }
 
 impl<V> DoubleArrayAhoCorasick<V> {
@@ -820,6 +819,73 @@ impl<V> DoubleArrayAhoCorasick<V> {
         self.match_kind
     }
 
+    /// Computes and caches the transitions for pairs of bytes to make
+    /// [`DoubleArrayAhoCorasick::find_overlapping_iter()`] faster.
+    ///
+    /// With thousands of patterns starting with many different bytes, like those found in binary
+    /// files, almost every byte leaves the root state, usually for a state of depth one that the
+    /// next byte leaves again. With this cache the automaton stays in the root state instead and
+    /// looks up each byte together with the previous one, in exchange for 256KiB of additional
+    /// heap memory. It is not recommended for natural language text, where the search can be a bit
+    /// slower.
+    ///
+    /// This cache is not serialized, so you need to call this function again after deserialization.
+    ///
+    /// # Panics
+    ///
+    /// If you do not specify [`MatchKind::Standard`] during construction, the function will panic.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use daachorse::DoubleArrayAhoCorasick;
+    ///
+    /// let patterns = vec!["bcd", "ab", "a"];
+    /// let mut pma = DoubleArrayAhoCorasick::<u32>::new(patterns).unwrap();
+    /// pma.cache_byte_pairs();
+    ///
+    /// let mut it = pma.find_overlapping_iter("abcd");
+    ///
+    /// let m = it.next().unwrap();
+    /// assert_eq!((0, 1, 2), (m.start(), m.end(), m.value()));
+    ///
+    /// let m = it.next().unwrap();
+    /// assert_eq!((0, 2, 1), (m.start(), m.end(), m.value()));
+    ///
+    /// let m = it.next().unwrap();
+    /// assert_eq!((1, 4, 0), (m.start(), m.end(), m.value()));
+    ///
+    /// assert_eq!(None, it.next());
+    /// ```
+    pub fn cache_byte_pairs(&mut self) {
+        assert!(
+            self.match_kind.is_standard(),
+            "Error: match_kind must be standard."
+        );
+        // Without a transition for the pair, only the second byte matters. The root state stands
+        // for the states of depth one without an output, the next pair finds them again.
+        let mut fallback = [ROOT_STATE_IDX; 256];
+        for (next_id, &id) in fallback.iter_mut().zip(&self.root_table) {
+            if self.states[usize::from_u32(id)].output_pos().is_some() {
+                *next_id = id;
+            }
+        }
+        self.pair_table = vec![fallback; 256];
+        for (row, &id) in self.pair_table.iter_mut().zip(&self.root_table) {
+            if id == ROOT_STATE_IDX {
+                continue;
+            }
+            if let Some(base) = self.states[usize::from_u32(id)].base() {
+                for c in 0..=255u8 {
+                    let child_idx = base.get() ^ u32::from(c);
+                    if self.states[usize::from_u32(child_idx)].check() == c {
+                        row[usize::from(c)] = child_idx;
+                    }
+                }
+            }
+        }
+    }
+
     /// Computes and caches depths of states to enable [`FindStepper::depth()`] and
     /// [`FindOverlappingStepper::depth()`].
     ///
@@ -913,12 +979,13 @@ impl<V> DoubleArrayAhoCorasick<V> {
     #[must_use]
     pub fn heap_bytes(&self) -> usize {
         self.states.len() * mem::size_of::<State<u32>>()
-            + mem::size_of_val(self.root_table.as_slice())
+            + self.root_table.len() * mem::size_of::<u32>()
             + self.leftmost_states.len() * mem::size_of::<State<Empty>>()
             + self.fails.len() * mem::size_of::<u32>()
             + self.outputs.len() * mem::size_of::<Output<V>>()
             + self.prefilter.as_ref().map_or(0, Prefilter::heap_bytes)
             + self.depths.len() * mem::size_of::<u32>()
+            + mem::size_of_val(self.pair_table.as_slice())
     }
 
     /// Returns the total number of states this automaton has.
@@ -1064,7 +1131,7 @@ impl<V> DoubleArrayAhoCorasick<V> {
         let root_table = if match_kind.is_leftmost() {
             vec![]
         } else {
-            Self::build_root_table(&states, outputs.len())
+            Self::build_root_table(&states)
         };
         let pma = Self {
             states,
@@ -1076,6 +1143,7 @@ impl<V> DoubleArrayAhoCorasick<V> {
             root_table,
             prefilter,
             depths: vec![],
+            pair_table: vec![],
         };
         let block_len = usize::from_u32(BLOCK_LEN);
         let outputs_len = pma.outputs.len();
@@ -1121,7 +1189,7 @@ impl<V> DoubleArrayAhoCorasick<V> {
                 return Err(DaachorseError::invalid_automaton());
             }
             // `next_state_id_unchecked()` relies on this invariant.
-            if pma.root_table.is_empty() {
+            if pma.root_table.len() != block_len {
                 return Err(DaachorseError::invalid_automaton());
             }
             let states_len = pma.states.len();
@@ -1210,7 +1278,7 @@ impl<V> DoubleArrayAhoCorasick<V> {
         let root_table = if match_kind.is_leftmost() {
             vec![]
         } else {
-            Self::build_root_table(&states, outputs.len())
+            Self::build_root_table(&states)
         };
         (
             Self {
@@ -1223,6 +1291,7 @@ impl<V> DoubleArrayAhoCorasick<V> {
                 root_table,
                 prefilter,
                 depths: vec![],
+                pair_table: vec![],
             },
             source,
         )
@@ -1243,46 +1312,21 @@ impl<V> DoubleArrayAhoCorasick<V> {
         }
     }
 
-    /// Builds the root transitions for standard matching.
-    fn build_root_table(states: &[State<u32>], num_patterns: usize) -> Vec<[u32; 256]> {
-        const MIN_PATTERNS: usize = 1000;
-
-        // Deserialization calls this before checking the double array. Only
-        // record indices that are in bounds, even for a corrupt BASE.
-        let fill = |row: &mut [u32; 256], id| {
-            if let Some(base) = states.get(usize::from_u32(id)).and_then(State::base) {
-                for c in 0..=255u8 {
-                    let idx = base.get() ^ u32::from(c);
-                    if states
-                        .get(usize::from_u32(idx))
-                        .is_some_and(|s| s.check() == c)
-                    {
-                        row[usize::from(c)] = idx;
+    /// Builds a dense transition table for the root state.
+    fn build_root_table(states: &[State<u32>]) -> Vec<u32> {
+        let mut table = vec![ROOT_STATE_IDX; 256];
+        if let Some(base) = states
+            .get(usize::from_u32(ROOT_STATE_IDX))
+            .and_then(State::base)
+        {
+            for c in 0..=255u8 {
+                let child_idx = base.get() ^ u32::from(c);
+                if let Some(child) = states.get(usize::from_u32(child_idx)) {
+                    if child.check() == c {
+                        table[usize::from(c)] = child_idx;
                     }
                 }
             }
-        };
-        let mut root = [ROOT_STATE_IDX; 256];
-        fill(&mut root, ROOT_STATE_IDX);
-
-        if num_patterns < MIN_PATTERNS {
-            return vec![root];
-        }
-
-        // Without a transition for the pair, only the second byte matters. The root stands for the
-        // depth-one states without an output, the next pair finds them again.
-        let fallback = root.map(|id| match states.get(usize::from_u32(id)) {
-            Some(state) if state.output_pos().is_some() => id,
-            _ => ROOT_STATE_IDX,
-        });
-        let mut table = Vec::with_capacity(PAIR_TABLE_ROWS);
-        table.push(root);
-        for id in root {
-            let mut row = fallback;
-            if id != ROOT_STATE_IDX {
-                fill(&mut row, id);
-            }
-            table.push(row);
         }
         table
     }
@@ -1341,15 +1385,15 @@ impl<V> DoubleArrayAhoCorasick<V> {
 
     /// # Safety
     ///
-    /// `state_id` must be smaller than the length of states, and `root_table` must not be
-    /// empty. These are guaranteed for standard matching automata.
+    /// `state_id` must be smaller than the length of states, and `root_table` must have 256
+    /// elements. These are guaranteed for standard matching automata.
     #[inline(always)]
     unsafe fn next_state_id_unchecked(&self, mut state_id: u32, c: u8) -> u32 {
         loop {
             // The root state is by far the most frequent one, so its transitions are precomputed in
             // a dense table.
             if state_id == ROOT_STATE_IDX {
-                return self.root_table.get_unchecked(0)[usize::from(c)];
+                return *self.root_table.get_unchecked(usize::from(c));
             }
 
             // Get the current state.
@@ -1371,17 +1415,17 @@ impl<V> DoubleArrayAhoCorasick<V> {
         }
     }
 
-    /// Same as [`Self::next_state_id_unchecked()`], but looks up the transitions of the root state
-    /// in the row for `prev`, the byte before `c`. States of depth one without an output are
-    /// never returned for a missing edge; the root state stands for them, and the next call finds
-    /// them again through `prev`.
+    /// Same as [`Self::next_state_id_unchecked()`], but uses `pair_table` instead of the
+    /// transitions of the root state. `prev` is the byte before `c`. When the next state would be
+    /// one of depth one without an output this can return the root state instead, as the next call
+    /// finds the same transitions through `prev`.
     ///
     /// # Safety
     ///
-    /// `state_id` must be smaller than the length of states, and the automaton must use standard
-    /// matching.
+    /// `state_id` must be smaller than the length of states, and `root_table` must have 256
+    /// elements. These are guaranteed for standard matching automata.
     #[inline(always)]
-    unsafe fn next_state_id_with_prev_unchecked(&self, mut state_id: u32, prev: u8, c: u8) -> u32 {
+    unsafe fn next_state_id_with_pairs_unchecked(&self, mut state_id: u32, prev: u8, c: u8) -> u32 {
         while state_id != ROOT_STATE_IDX {
             let state = self.states.get_unchecked(usize::from_u32(state_id));
             if let Some(base) = state.base() {
@@ -1394,11 +1438,11 @@ impl<V> DoubleArrayAhoCorasick<V> {
             // The only possible failure state of depth one is the one for prev, and the row for
             // prev already contains its transitions.
             state_id = state.fail();
-            if state_id == self.root_table[0][usize::from(prev)] {
+            if state_id == self.root_table[usize::from(prev)] {
                 break;
             }
         }
-        self.root_table[1 + usize::from(prev)][usize::from(c)]
+        self.pair_table[usize::from(prev)][usize::from(c)]
     }
 
     /// # Safety
@@ -1804,35 +1848,6 @@ mod tests {
         assert_eq!(pma.outputs, other.outputs);
         assert_eq!(pma.match_kind, other.match_kind);
         assert_eq!(pma.num_states, other.num_states);
-    }
-
-    #[test]
-    fn test_pair_table() {
-        let small = DoubleArrayAhoCorasick::<u32>::new((0..=255u8).map(|c| [c; 16])).unwrap();
-        assert_eq!(1, small.root_table.len());
-
-        let patterns = (0..=255u8).flat_map(|c| (4..=7).map(move |n| vec![c; n]));
-        let mut pma = DoubleArrayAhoCorasick::<u32>::new(patterns).unwrap();
-        assert_eq!(257, pma.root_table.len());
-        let bytes = pma.serialize();
-        // SAFETY: The bytes are exactly those returned by serialize().
-        let (other, rest) = unsafe { DoubleArrayAhoCorasick::deserialize_unchecked(&bytes) };
-        assert!(rest.is_empty());
-        assert!(pma == other);
-
-        pma.cache_depths().unwrap();
-        let mut stepper = pma.find_overlapping_stepper();
-        for c in [0, 0, 1] {
-            stepper.consume(c);
-        }
-        assert_eq!(Some(1), stepper.depth());
-        assert_eq!(1024, pma.iter().count());
-        assert_eq!(bytes, pma.serialize());
-
-        // Reject a corrupt depth-one BASE even though the table is built before validation.
-        let id = usize::from_u32(pma.root_table[0][0]);
-        pma.states[id].set_base(NonZeroU32::new(u32::MAX).unwrap());
-        assert!(DoubleArrayAhoCorasick::<u32>::deserialize(&pma.serialize()).is_err());
     }
 
     #[test]

@@ -288,7 +288,7 @@ impl DoubleArrayAhoCorasickBuilder {
             self.states = vec![];
             vec![]
         } else {
-            DoubleArrayAhoCorasick::<V>::build_root_table(&self.states, nfa.outputs.len())
+            DoubleArrayAhoCorasick::<V>::build_root_table(&self.states)
         };
         Ok(DoubleArrayAhoCorasick {
             states: self.states,
@@ -300,6 +300,7 @@ impl DoubleArrayAhoCorasickBuilder {
             root_table,
             prefilter,
             depths: vec![],
+            pair_table: vec![],
         })
     }
 

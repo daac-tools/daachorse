@@ -5,7 +5,7 @@ use core::num::NonZeroU32;
 
 use alloc::vec::Vec;
 
-use crate::bytewise::{DoubleArrayAhoCorasick, State, PAIR_TABLE_ROWS};
+use crate::bytewise::{DoubleArrayAhoCorasick, State};
 use crate::prefilter::{Prefilter, PrefilterGate};
 use crate::utils::FromU32;
 use crate::{Match, ROOT_STATE_IDX};
@@ -18,7 +18,7 @@ use crate::{Match, ROOT_STATE_IDX};
 /// too short to pay off, `*prefilter` is cleared (disabling it for the callers' later calls as
 /// well) and scanning falls through to the plain loop.
 ///
-/// `PAIRS` tells whether to use the rows for pairs of bytes in `pma.root_table`, which must exist.
+/// `PAIRS` tells whether to use `pma.pair_table`, which must not be empty in that case.
 /// The root state may then stand for a state of depth one, but only inside this function: it
 /// returns at states with an output or at the end of the haystack.
 #[inline(always)]
@@ -36,7 +36,7 @@ fn scan<V, const PAIRS: bool>(
     // such a value.
     let next_state_id = |state_id, prev, c| unsafe {
         if PAIRS {
-            pma.next_state_id_with_prev_unchecked(state_id, prev, c)
+            pma.next_state_id_with_pairs_unchecked(state_id, prev, c)
         } else {
             pma.next_state_id_unchecked(state_id, c)
         }
@@ -45,14 +45,15 @@ fn scan<V, const PAIRS: bool>(
         loop {
             if *state_id == ROOT_STATE_IDX {
                 // With PAIRS the previous byte may be the first one of a match.
-                let back = usize::from(PAIRS);
-                let skip = pf
-                    .next_position(&haystack[*pos - back..], 0)
-                    .saturating_sub(back);
-                gate.record(skip);
-                *pos += skip;
+                let candidate_pos = pf.next_position(haystack, *pos - usize::from(PAIRS));
+                gate.record(candidate_pos.saturating_sub(*pos));
+                *pos = candidate_pos;
                 if PAIRS {
-                    prev = haystack[*pos - 1];
+                    // The root state also stands for the state after the candidate, as with a
+                    // prefilter there are no patterns of one byte. Consuming it here avoids
+                    // finding it again in the next iteration.
+                    prev = *haystack.get(*pos)?;
+                    *pos += 1;
                 }
                 if !gate.is_enabled() {
                     // The prefilter does not pay off on this haystack; drop it and continue
@@ -264,21 +265,6 @@ where
 
     #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
-        if self.pma.root_table.len() == PAIR_TABLE_ROWS {
-            self.next_match::<true>()
-        } else {
-            self.next_match::<false>()
-        }
-    }
-}
-
-impl<P, V> FindOverlappingSliceIterator<'_, P, V>
-where
-    P: AsRef<[u8]>,
-    V: Copy,
-{
-    #[inline(always)]
-    fn next_match<const PAIRS: bool>(&mut self) -> Option<Match<V>> {
         // Report the remaining matches ending at the current position (suffix patterns of the
         // previously reported match) before consuming further input.
         if let Some(output_pos) = self.output_pos {
@@ -309,14 +295,25 @@ where
                 return Some(out.to_match(pos));
             }
         }
-        let output_pos = scan::<_, PAIRS>(
-            self.pma,
-            &mut self.prefilter,
-            &mut self.gate,
-            haystack,
-            &mut state_id,
-            &mut pos,
-        );
+        let output_pos = if self.pma.pair_table.is_empty() {
+            scan::<_, false>(
+                self.pma,
+                &mut self.prefilter,
+                &mut self.gate,
+                haystack,
+                &mut state_id,
+                &mut pos,
+            )
+        } else {
+            scan::<_, true>(
+                self.pma,
+                &mut self.prefilter,
+                &mut self.gate,
+                haystack,
+                &mut state_id,
+                &mut pos,
+            )
+        };
         self.state_id = state_id;
         self.pos = pos;
         let out = unsafe { self.pma.output_at(output_pos?) };

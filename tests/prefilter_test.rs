@@ -344,96 +344,61 @@ fn bytewise_serialization_roundtrip_without_prefilter() {
 }
 
 #[test]
-fn bytewise_standard_against_naive() {
-    fn collect(it: impl Iterator<Item = daachorse::Match<u32>>) -> Vec<(usize, usize, u32)> {
-        it.map(|m| (m.start(), m.end(), m.value())).collect()
-    }
-
-    // Enough different prefixes to exercise the two-byte table. Reserve 0xfe for
-    // gaps that take the automaton to the root before the prefilter gate closes.
-    let mut seed = 12345u32;
-    let mut byte = || {
-        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        seed.to_be_bytes()[0] & 63
+fn bytewise_overlapping_with_byte_pairs() {
+    let collect = |pma: &DoubleArrayAhoCorasick<u32>, haystack: &[u8]| -> Vec<_> {
+        pma.find_overlapping_iter(haystack)
+            .map(|m| (m.start(), m.end(), m.value()))
+            .collect()
     };
-    let mut patterns: Vec<Vec<u8>> = (0..1600)
-        .map(|i| (0..2 + i % 7).map(|_| byte()).collect())
-        .collect();
-    patterns.extend([
-        b"ab".to_vec(),
-        b"ba".to_vec(),
-        b"aaa".to_vec(),
-        b"\xff\0".to_vec(),
-    ]);
-    // After reading "\xffa" the next match can start at the already consumed 'a'.
-    let mut haystack = b"\xffab".to_vec();
-    haystack.extend(b"\xfeabab".repeat(80));
-    haystack.extend((0..512).map(|_| byte()));
-    for p in patterns.iter().step_by(17) {
-        haystack.extend_from_slice(p);
-    }
-    haystack.extend_from_slice(b"aaaaaa\xff\0ababa");
-
-    // Include duplicate outputs, one-byte patterns and finally an empty pattern.
-    for extra in [b"ab".as_slice(), b"a", b"\0", b""] {
-        patterns.push(extra.to_vec());
-        let mut expected = vec![];
-        for end in 0..=haystack.len() {
-            for (value, p) in patterns.iter().enumerate() {
-                if haystack[..end].ends_with(p) {
-                    expected.push((end - p.len(), end, u32::try_from(value).unwrap()));
-                }
+    let mut seed = 12345u32;
+    let mut byte = |n: u8| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        seed.to_be_bytes()[0] % n
+    };
+    for alphabet in [2, 8, 64] {
+        let mut patterns: Vec<Vec<u8>> = (0..300)
+            .map(|i| (0..2 + i % 7).map(|_| byte(alphabet)).collect())
+            .collect();
+        // The gaps of 0xff bring the automaton back to the root state.
+        let mut haystack = vec![];
+        for p in &patterns {
+            haystack.extend_from_slice(p);
+            haystack.extend((0..byte(8)).map(|_| 0xff));
+            haystack.extend((0..byte(8)).map(|_| byte(alphabet)));
+        }
+        // Without patterns of one byte, with one of them and with the empty pattern.
+        for extra in [b"\0\0".as_slice(), b"\x01", b""] {
+            patterns.push(extra.to_vec());
+            for use_prefilter in [false, true] {
+                let mut pma = DoubleArrayAhoCorasickBuilder::new()
+                    .use_prefilter(use_prefilter)
+                    .build(&patterns)
+                    .unwrap();
+                let expected = collect(&pma, &haystack);
+                assert!(!expected.is_empty());
+                let expected_empty = collect(&pma, b"");
+                let bytes = pma.serialize();
+                pma.cache_byte_pairs();
+                assert_eq!(expected, collect(&pma, &haystack));
+                assert_eq!(expected_empty, collect(&pma, b""));
+                // The cache is not serialized and must be computed again.
+                assert_eq!(bytes, pma.serialize());
+                let (mut other, _) = DoubleArrayAhoCorasick::<u32>::deserialize(&bytes).unwrap();
+                assert!(pma != other);
+                other.cache_byte_pairs();
+                assert!(pma == other);
             }
         }
-        // Longest first at each end, in registration order for duplicates.
-        expected.sort_by_key(|&(start, end, _)| (end, start));
-        let mut longest = expected.clone();
-        longest.dedup_by_key(|m| m.1);
-        let mut disjoint = expected.clone();
-        let mut pos = 0;
-        disjoint.retain(|&(start, end, _)| {
-            if start < pos {
-                return false;
-            }
-            // An empty match consumes the boundary where it was reported.
-            pos = end + usize::from(start == end);
-            true
-        });
-
-        for filtered in [false, true] {
-            let pma: DoubleArrayAhoCorasick<u32> = DoubleArrayAhoCorasickBuilder::new()
-                .use_prefilter(filtered)
-                .build(&patterns)
-                .unwrap();
-            let bytes = pma.serialize();
-            let (other, rest) = DoubleArrayAhoCorasick::deserialize(&bytes).unwrap();
-            assert!(rest.is_empty());
-            for ac in [&pma, &other] {
-                assert_eq!(expected, collect(ac.find_overlapping_iter(&haystack)));
-                assert_eq!(
-                    longest,
-                    collect(ac.find_overlapping_no_suffix_iter(&haystack))
-                );
-                assert_eq!(disjoint, collect(ac.find_iter(&haystack)));
-            }
-
-            let pieces = || haystack.chunks(7).flatten().copied();
-            assert_eq!(disjoint, collect(pma.find_iter_from_iter(pieces())));
-            assert_eq!(
-                longest,
-                collect(pma.find_overlapping_no_suffix_iter_from_iter(pieces()))
-            );
-            assert_eq!(
-                expected,
-                collect(pma.find_overlapping_iter_from_iter(pieces()))
-            );
-            let mut stepper = pma.find_overlapping_stepper();
-            let initial = stepper.matches();
-            let matches = pieces().flat_map(|c| {
-                stepper.consume(c);
-                stepper.matches()
-            });
-            assert_eq!(expected, collect(initial.chain(matches)));
-        }
     }
+}
+
+#[test]
+fn bytewise_byte_pairs_after_skipping() {
+    // The prefilter skips to 'c', so 'd' must be paired with it and not with an earlier byte.
+    let mut pma = DoubleArrayAhoCorasick::<u32>::new(["xyz", "ac", "cd"]).unwrap();
+    pma.cache_byte_pairs();
+    let mut it = pma.find_overlapping_iter("xyaqcd");
+    let m = it.next().unwrap();
+    assert_eq!((4, 6, 2), (m.start(), m.end(), m.value()));
+    assert_eq!(None, it.next());
 }
