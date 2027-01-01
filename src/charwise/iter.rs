@@ -552,19 +552,28 @@ where
         let mut state_id = ROOT_STATE_IDX;
         let mut last_output_pos: Option<NonZeroU32> = self.init_output_pos;
 
+        let haystack = self.haystack.as_ref();
         'a: loop {
             let mut skips = 0;
-            for c in unsafe { self.haystack.as_ref().get_unchecked(self.pos..) }.chars() {
-                skips += c.len_utf8();
-
-                // state_id is always smaller than self.pma.states.len() because
-                // self.pma.next_state_id_leftmost_unchecked() ensures to return such a value.
-                state_id = unsafe { self.pma.next_state_id_leftmost_unchecked(state_id, c) };
+            let mut chars = unsafe { haystack.get_unchecked(self.pos..) }.chars();
+            loop {
+                if let Some(c) = chars.next() {
+                    skips += c.len_utf8();
+                    // state_id is always smaller than self.pma.states.len() because
+                    // self.pma.next_state_id_leftmost_unchecked() ensures to return such a value.
+                    state_id = unsafe { self.pma.next_state_id_leftmost_unchecked(state_id, c) };
+                } else if skips != 0 && last_output_pos.is_some() {
+                    // Treat reaching EOS with a pending match as a failure transition.
+                    state_id = ROOT_STATE_IDX;
+                } else {
+                    break 'a;
+                }
                 if state_id == ROOT_STATE_IDX {
                     if let Some(output_pos) = last_output_pos {
                         let end = self.pos;
                         if last_output_pos == self.init_output_pos {
-                            self.pos += c.len_utf8();
+                            self.pos +=
+                                unsafe { decode_char_unchecked(haystack.as_bytes(), end) }.1;
                             if self.skip_empty {
                                 self.skip_empty = false;
                                 continue 'a;
@@ -582,7 +591,6 @@ where
                     skips = 0;
                 }
             }
-            break;
         }
 
         if self.pos == self.haystack.as_ref().len() {
@@ -639,7 +647,7 @@ where
                 if let Some(output_pos) = last_output_pos {
                     let end = self.pos;
                     if last_output_pos == self.init_output_pos {
-                        self.pos += char_len;
+                        self.pos += unsafe { decode_char_unchecked(bytes, end) }.1;
                         if self.skip_empty {
                             self.skip_empty = false;
                             pos = self.pos;

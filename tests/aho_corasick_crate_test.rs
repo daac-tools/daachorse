@@ -214,6 +214,19 @@ const LEFTMOST: &'static [SearchTest] = &[
         "axywa",
         &[(0, 0, 1), (2, 2, 2), (2, 3, 3), (0, 4, 5)]
     ),
+    t!(leftmost_daachorse510, &["aria", ""], "a", &[(1, 0, 0), (1, 1, 1)]),
+    t!(
+        leftmost_daachorse511,
+        &["aria", ""],
+        "ari",
+        &[(1, 0, 0), (1, 1, 1), (1, 2, 2), (1, 3, 3)]
+    ),
+    t!(
+        leftmost_daachorse512,
+        &["aria", ""],
+        "ariaari",
+        &[(0, 0, 4), (1, 5, 5), (1, 6, 6), (1, 7, 7)]
+    ),
 ];
 
 /// Tests for non-overlapping leftmost-first match semantics. These tests
@@ -261,6 +274,8 @@ const LEFTMOST_LONGEST: &'static [SearchTest] = &[
     t!(leftlong023, &["", "", "a"], "a", &[(2, 0, 1)]),
     t!(leftlong024, &["", "a"], "ab", &[(1, 0, 1), (0, 2, 2)]),
     t!(leftlong030, &["", "a"], "aa", &[(1, 0, 1), (1, 1, 2)]),
+    t!(leftlong_daachorse031, &["", "aria"], "ar", &[(0, 0, 0), (0, 1, 1), (0, 2, 2)]),
+    t!(leftlong_daachorse032, &["", "ai", "aika"], "aik", &[(1, 0, 2), (0, 3, 3)]),
     t!(leftlong040, &["a", "ab"], "a", &[(0, 0, 1)]),
     t!(leftlong050, &["a", "ab"], "ab", &[(1, 0, 2)]),
     t!(leftlong060, &["ab", "a"], "a", &[(1, 0, 1)]),
