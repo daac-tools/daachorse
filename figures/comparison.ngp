@@ -1743,7 +1743,7 @@ new axis name:fX7
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
-	axis::num_format='%g'
+	axis::num_format='%.1f'
 	axis::num_tail=
 	axis::num_log_pow=true
 	axis::num_pt=1200
