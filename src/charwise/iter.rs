@@ -563,6 +563,7 @@ where
                     // self.pma.next_state_id_leftmost_unchecked() ensures to return such a value.
                     state_id = unsafe { self.pma.next_state_id_leftmost_unchecked(state_id, c) };
                 } else if skips != 0 && last_output_pos.is_some() {
+                    // Treat reaching EOS with a pending match as a failure transition.
                     state_id = ROOT_STATE_IDX;
                 } else {
                     break 'a;
