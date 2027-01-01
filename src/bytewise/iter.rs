@@ -490,12 +490,16 @@ where
                     }
                 }
             }
-            let Some(&c) = haystack.get(pos) else {
+            if let Some(&c) = haystack.get(pos) {
+                // SAFETY: `state_id` remains < self.pma.leftmost_states.len() for automata built by
+                // the builder or validated by `DoubleArrayAhoCorasick::deserialize()`.
+                state_id = unsafe { self.pma.next_state_id_leftmost_unchecked(state_id, c) };
+            } else if self.pos < pos && last_output_pos.is_some() {
+                // Treat reaching EOS with a pending match as a failure transition.
+                state_id = ROOT_STATE_IDX;
+            } else {
                 break;
             };
-            // SAFETY: `state_id` remains < self.pma.leftmost_states.len() for automata built by
-            // the builder or validated by `DoubleArrayAhoCorasick::deserialize()`.
-            state_id = unsafe { self.pma.next_state_id_leftmost_unchecked(state_id, c) };
             if state_id == ROOT_STATE_IDX {
                 if let Some(output_pos) = last_output_pos {
                     let end = self.pos;

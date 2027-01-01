@@ -1684,6 +1684,61 @@ mod tests {
     }
 
     #[test]
+    fn test_multibyte_leftmost_zerolength_pattern_partial_match() {
+        let patterns = vec!["ai", "水無", ""];
+        let pma = CharwiseDoubleArrayAhoCorasickBuilder::new()
+            .match_kind(MatchKind::LeftmostLongest)
+            .build(patterns)
+            .unwrap();
+        let results = pma
+            .leftmost_find_iter("aéa水a🐱水a水無a")
+            .map(|m| (m.start(), m.end(), m.value()))
+            .collect::<Vec<_>>();
+        /*
+         *  a  0..1
+         *  é  1..3
+         *  a  3..4
+         *  水 4..7
+         *  a  7..8
+         *  🐱 8..12
+         *  水 12..15
+         *  a  15..16
+         *  水 16..19
+         *  無 19..22
+         *  a  22..23
+         */
+        assert_eq!(
+            vec![
+                (0, 0, 2),
+                (1, 1, 2),
+                (3, 3, 2),
+                (4, 4, 2),
+                (7, 7, 2),
+                (8, 8, 2),
+                (12, 12, 2),
+                (15, 15, 2),
+                (16, 22, 1),
+                (23, 23, 2),
+            ],
+            results,
+        )
+    }
+
+    #[test]
+    fn test_multibyte_leftmost_zerolength_pattern_partial_match_at_end() {
+        let patterns = vec!["アリア", ""];
+        let pma = CharwiseDoubleArrayAhoCorasickBuilder::new()
+            .match_kind(MatchKind::LeftmostLongest)
+            .build(patterns)
+            .unwrap();
+        let results = pma
+            .leftmost_find_iter("アリアアリ")
+            .map(|m| (m.start(), m.end(), m.value()))
+            .collect::<Vec<_>>();
+        assert_eq!(vec![(0, 9, 0), (12, 12, 1), (15, 15, 1)], results)
+    }
+
+    #[test]
     fn test_serialize_state() {
         let x = State {
             base: NonZeroU32::new(42),
