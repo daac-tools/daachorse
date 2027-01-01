@@ -11,8 +11,8 @@ new axis name:fX1
 	axis::redraw_flag=true
 	axis::min=0
 	axis::max=1
-	axis::inc=0.2
-	axis::div=0
+	axis::inc=0.1
+	axis::div=2
 	axis::type=linear
 	axis::x=5200
 	axis::y=4000
@@ -39,7 +39,7 @@ new axis name:fX1
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -47,7 +47,7 @@ new axis name:fX1
 	axis::gauge_A=255
 	axis::num=right
 	axis::num_begin=0
-	axis::num_step=0
+	axis::num_step=1
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
@@ -179,7 +179,7 @@ new axis name:fU1
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -293,8 +293,8 @@ new axis name:fX2
 	axis::redraw_flag=true
 	axis::min=0
 	axis::max=300
-	axis::inc=50
-	axis::div=0
+	axis::inc=100
+	axis::div=10
 	axis::type=linear
 	axis::x=17800
 	axis::y=4000
@@ -321,7 +321,7 @@ new axis name:fX2
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -329,7 +329,7 @@ new axis name:fX2
 	axis::gauge_A=255
 	axis::num=right
 	axis::num_begin=0
-	axis::num_step=0
+	axis::num_step=1
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
@@ -461,7 +461,7 @@ new axis name:fU2
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -575,8 +575,8 @@ new axis name:fX3
 	axis::redraw_flag=true
 	axis::min=0
 	axis::max=20
-	axis::inc=2
-	axis::div=0
+	axis::inc=10
+	axis::div=10
 	axis::type=linear
 	axis::x=5200
 	axis::y=9340
@@ -603,7 +603,7 @@ new axis name:fX3
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -611,7 +611,7 @@ new axis name:fX3
 	axis::gauge_A=255
 	axis::num=right
 	axis::num_begin=0
-	axis::num_step=0
+	axis::num_step=1
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
@@ -743,7 +743,7 @@ new axis name:fU3
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -858,7 +858,7 @@ new axis name:fX4
 	axis::min=0
 	axis::max=500
 	axis::inc=100
-	axis::div=0
+	axis::div=10
 	axis::type=linear
 	axis::x=17800
 	axis::y=9340
@@ -885,7 +885,7 @@ new axis name:fX4
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -893,7 +893,7 @@ new axis name:fX4
 	axis::gauge_A=255
 	axis::num=right
 	axis::num_begin=0
-	axis::num_step=0
+	axis::num_step=1
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
@@ -1025,7 +1025,7 @@ new axis name:fU4
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -1139,8 +1139,8 @@ new axis name:fX5
 	axis::redraw_flag=true
 	axis::min=0
 	axis::max=20
-	axis::inc=2
-	axis::div=0
+	axis::inc=10
+	axis::div=10
 	axis::type=linear
 	axis::x=5200
 	axis::y=15400
@@ -1167,7 +1167,7 @@ new axis name:fX5
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -1175,7 +1175,7 @@ new axis name:fX5
 	axis::gauge_A=255
 	axis::num=right
 	axis::num_begin=0
-	axis::num_step=0
+	axis::num_step=1
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
@@ -1307,7 +1307,7 @@ new axis name:fU5
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -1421,8 +1421,8 @@ new axis name:fX6
 	axis::redraw_flag=true
 	axis::min=0
 	axis::max=2000
-	axis::inc=500
-	axis::div=0
+	axis::inc=1000
+	axis::div=10
 	axis::type=linear
 	axis::x=17800
 	axis::y=15400
@@ -1449,7 +1449,7 @@ new axis name:fX6
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -1457,7 +1457,7 @@ new axis name:fX6
 	axis::gauge_A=255
 	axis::num=right
 	axis::num_begin=0
-	axis::num_step=0
+	axis::num_step=1
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
@@ -1589,7 +1589,7 @@ new axis name:fU6
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -1703,8 +1703,8 @@ new axis name:fX7
 	axis::redraw_flag=true
 	axis::min=0
 	axis::max=3
-	axis::inc=0.5
-	axis::div=0
+	axis::inc=1
+	axis::div=10
 	axis::type=linear
 	axis::x=5200
 	axis::y=20740
@@ -1731,7 +1731,7 @@ new axis name:fX7
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -1739,7 +1739,7 @@ new axis name:fX7
 	axis::gauge_A=255
 	axis::num=right
 	axis::num_begin=0
-	axis::num_step=0
+	axis::num_step=1
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
@@ -1871,7 +1871,7 @@ new axis name:fU7
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -1984,9 +1984,9 @@ new axis name:fX8
 	axis::clip=true
 	axis::redraw_flag=true
 	axis::min=0
-	axis::max=150
-	axis::inc=30
-	axis::div=0
+	axis::max=200
+	axis::inc=100
+	axis::div=10
 	axis::type=linear
 	axis::x=17800
 	axis::y=20740
@@ -2013,7 +2013,7 @@ new axis name:fX8
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
@@ -2021,7 +2021,7 @@ new axis name:fX8
 	axis::gauge_A=255
 	axis::num=right
 	axis::num_begin=0
-	axis::num_step=0
+	axis::num_step=1
 	axis::num_num=-1
 	axis::num_auto_norm=5
 	axis::num_head=
@@ -2153,7 +2153,7 @@ new axis name:fU8
 	axis::gauge_width1=40
 	axis::gauge_length2=200
 	axis::gauge_width2=40
-	axis::gauge_length3=300
+	axis::gauge_length3=200
 	axis::gauge_width3=40
 	axis::gauge_R=0
 	axis::gauge_G=0
