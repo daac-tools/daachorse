@@ -1,5 +1,5 @@
-Library,Word100,o200k_base,UniDic
-aho-corasick (NFA),2.01,33.72,40.72
-aho-corasick (DFA),2.01,23.13,43.85
-daachorse-bytewise,1.12,12.46,22.49
-daachorse-charwise,1.25,0,12.44
+Library,Word100,o200k_base,UniDic,Random20K
+aho-corasick (auto),0.708901,15.620590,14.476702,2.381915
+aho-corasick (DFA),0.707979,11.868574,13.725676,2.162892
+daachorse-bytewise,0.433910,4.538200,7.918299,0.239875
+daachorse-charwise,0.466972,0,4.606070,0
